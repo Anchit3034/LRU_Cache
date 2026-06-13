@@ -81,3 +81,27 @@ struct Node {
     Space Complexity: O(capacity). Memory is dynamically allocated strictly up to the defined limit, plus a negligible constant overhead for the bucket array and dummy nodes.
 
 
+## Final Discussion & Analysis
+
+### 1. Time & Space Complexity
+**LRU Cache:**
+* **Time Complexity:** * `get(key)`: $O(1)$ average time. Hashing the key and directly accessing the bucket takes constant time. Detaching and reattaching the node in the global Doubly Linked List involves a fixed number of pointer reassignments.
+  * `put(key, value)`: $O(1)$ average time. Both inserting into the hash bucket and appending to the global DLL require constant time pointer operations. Capacity evictions directly target `lru_tail->lru_prev`, bypassing the need to search.
+* **Space Complexity:** $O(C)$ where $C$ is the defined capacity of the cache. Memory is dynamically allocated strictly up to this limit. The hash table array (`[10]`) and the two dummy nodes introduce a negligible $O(1)$ overhead.
+
+### 2. Trade-offs: Hash Map + Doubly Linked List
+Neither data structure can achieve an LRU cache on its own:
+* **Hash Map:** Provides $O(1)$ lookups, but hash tables are inherently unordered. If the cache is full, a hash table alone cannot tell you which item was accessed least recently.
+* **Doubly Linked List (DLL):** Maintains strict chronological order and allows $O(1)$ insertions and deletions if you already have the pointer to the node. However, searching for a specific key in a DLL takes $O(N)$ time.
+
+**The Combination:** By embedding the hash table's collision chain pointers and the global DLL's chronological pointers inside the same `Node` struct, we get the best of both worlds: the $O(1)$ lookup speed of the hash map and the $O(1)$ ordered eviction of the DLL.
+
+### 3. Future Proofing (Event Scheduler)
+*Note: As mentioned in the overview, I chose not to implement the Event Scheduler. I am less familiar with the specific algorithmic requirements (like interval sorting or Min-Heaps) required for that problem, and I prefer to focus my engineering efforts strictly on low-level system design and memory management.*
+
+### 4. Concurrency: Making the LRU Cache Thread-Safe
+To make this C implementation thread-safe, synchronization primitives from an operating system library, such as POSIX threads (`pthreads`), would be required. 
+
+* **Mutex Locks:** A `pthread_mutex_t` lock would need to be wrapped around the critical sections inside both `get()` and `put()`. 
+* **The "Get" Catch:** In a standard database, a `get` operation is read-only, which usually allows the use of a Reader-Writer lock (`pthread_rwlock_t`) so multiple threads can read simultaneously. However, in an LRU cache, a `get()` operation is actually a **write** operation because it modifies the `lru_prev` and `lru_next` pointers to update the node's chronological position. 
+* Therefore, a standard, exclusive Mutex lock is the safest and most practical way to ensure no two threads corrupt the linked list pointers simultaneously during either operation.
